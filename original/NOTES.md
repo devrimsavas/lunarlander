@@ -33,6 +33,8 @@ The listings are not reproduced here; these notes describe what was taken from t
 
 ## What is new in the remake
 
+- The descent engine runs at 10-60% or at full thrust, like the real one; the guidance brakes at
+  full thrust and throttles down near the end of P63, as on Apollo.
 - Real Apollo descent orbit (15 x 110 km perilune), real engine thrust (45,040 N) and Isp (311 s).
 - Time warp limited by altitude.
 - Guidance computer modelled loosely on Apollo's P63/P64/P66 programs.

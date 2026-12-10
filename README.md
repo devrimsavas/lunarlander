@@ -7,7 +7,8 @@ scale: a real lunar module, a real orbit and real fuel, with time warp for the l
 ## Features
 
 - Real Moon and a 15 x 110 km descent orbit; 2D orbital mechanics (velocity Verlet).
-- Apollo LM numbers: 15 t at ignition, about 7.5 t of fuel, 45 kN descent engine, 10% minimum throttle.
+- Apollo LM numbers: 15 t at ignition, about 7.5 t of fuel, 45 kN descent engine that runs at
+  10-60% or at full thrust (the real engine could not be used between 60% and 100%).
 - Three ways to play: **Apollo** (real fuel), **Cadet** (40% more fuel and guidance marks),
   **Watch** (the guidance computer flies; press any control to take over).
 - Simplified Apollo guidance: P63 braking, P64 approach, P66 landing.
@@ -20,7 +21,7 @@ scale: a real lunar module, a real orbit and real fuel, with time warp for the l
 | Key | Action |
 | --- | --- |
 | Left / Right, A / D | Rotate the lunar module |
-| Up / Down, W / S | Throttle up / down |
+| Up / Down, W / S | Throttle up / down (press again at 60% for full thrust) |
 | Shift or Z | Full throttle |
 | X | Cut the engine |
 | + / - (or . / ,) | Time warp |

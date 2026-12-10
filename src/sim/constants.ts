@@ -34,6 +34,12 @@ export const LM = {
    * kind of rule: "ignition occurs at 8 lbs/sec", so burn rates of 1-7 were useless.
    */
   minThrottle: 0.1,
+  /**
+   * Highest setting below full thrust. Between 60% and 100% the real descent
+   * engine's nozzle and injector wore out too fast, so it ran either at full
+   * thrust or somewhere in 10-60%.
+   */
+  maxPartThrottle: 0.6,
   /** Attitude change rate of the reaction control system, rad/s. */
   rotationRate: (24 * Math.PI) / 180,
 } as const;

@@ -1,5 +1,5 @@
 import { DESCENT, DT, LM, MOON_GM, MOON_RADIUS } from "./constants";
-import { clampThrottle, stepLander, type LanderState } from "./lander";
+import { clampThrottle, stepLander, stepThrottle, type LanderState } from "./lander";
 import { judgeLanding, lostInSpace, type Outcome } from "./outcome";
 import { Terrain } from "./terrain";
 import { dot, flightAngle, length, localFrame, polar, scale } from "./vec";
@@ -148,12 +148,9 @@ export class Mission {
     this.lander.throttle = next;
   }
 
-  /** Change the throttle by a step; stepping down past the minimum shuts the engine off. */
+  /** Change the throttle by a step (see stepThrottle for the minimum and the 60-100% gap). */
   nudgeThrottle(delta: number): void {
-    const t = this.lander.throttle;
-    if (delta < 0 && t <= LM.minThrottle + 1e-9) this.setThrottle(0);
-    else if (delta > 0 && t === 0) this.setThrottle(LM.minThrottle);
-    else this.setThrottle(Math.round((t + delta) * 100) / 100);
+    this.setThrottle(Math.round(stepThrottle(this.lander.throttle, delta) * 100) / 100);
   }
 
   setWarp(warp: number): void {

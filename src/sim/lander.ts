@@ -23,11 +23,34 @@ export interface LanderState {
   time: number;
 }
 
-/** Keep a throttle request inside what the engine can do (0, or min..1). */
+/**
+ * Keep a throttle request inside what the engine can do: off, 10-60%, or full.
+ * A request inside the 60-100% gap goes to the nearer edge.
+ */
 export function clampThrottle(value: number): number {
   if (!(value > 0)) return 0;
   if (value < LM.minThrottle) return LM.minThrottle;
-  return Math.min(1, value);
+  if (value >= 1) return 1;
+  if (value > LM.maxPartThrottle) return value - LM.maxPartThrottle < 1 - value ? LM.maxPartThrottle : 1;
+  return value;
+}
+
+/**
+ * Move the throttle by delta, the way a held key does: from off it starts at the
+ * minimum, below the minimum it shuts off, and it jumps across the 60-100% gap.
+ */
+export function stepThrottle(current: number, delta: number): number {
+  if (delta > 0) {
+    if (current === 0) return LM.minThrottle;
+    if (current >= LM.maxPartThrottle - 1e-9) return 1;
+    return Math.min(LM.maxPartThrottle, current + delta);
+  }
+  if (delta < 0) {
+    if (current >= 1) return LM.maxPartThrottle;
+    const next = current + delta;
+    return next < LM.minThrottle - 1e-9 ? 0 : next;
+  }
+  return current;
 }
 
 /** Wrap an angle to -pi..pi. */

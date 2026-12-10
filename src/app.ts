@@ -53,6 +53,8 @@ export class App {
   private predictTimer = 0;
   private lastCommand: GuidanceCommand | null = null;
   private resultTimer = -1;
+  /** The held throttle key just crossed the 60-100% gap; ignore it until released. */
+  private gapJump = false;
   private clock = 0;
   private last = performance.now();
   private width = 0;
@@ -231,6 +233,16 @@ export class App {
     else if (action === "warpDown") m.changeWarp(-1);
     else if (!this.autopilot && action === "fullThrottle") m.setThrottle(1);
     else if (!this.autopilot && action === "cutEngine") m.setThrottle(0);
+    // The 60-100% gap: a fresh press at the 60% stop jumps to full thrust, and back.
+    else if (!this.autopilot && action === "throttleUp" && m.lander.throttle >= LM.maxPartThrottle - 1e-9) {
+      if (m.lander.throttle < 1) {
+        m.setThrottle(1);
+        this.gapJump = true;
+      }
+    } else if (!this.autopilot && action === "throttleDown" && m.lander.throttle >= 1) {
+      m.setThrottle(LM.maxPartThrottle);
+      this.gapJump = true;
+    }
   }
 
   /** The player's controls held this frame. */
@@ -240,9 +252,18 @@ export class App {
     const right = this.input.isHeld("rotateRight");
     m.rotate = (right ? 1 : 0) - (left ? 1 : 0);
     this.sound.thrusters(m.rotate !== 0);
+    // Holding a key moves the throttle smoothly but stops at the 60% edge of the gap;
+    // crossing it takes a new press (handlePress).
+    const up = this.input.isHeld("throttleUp");
+    const down = this.input.isHeld("throttleDown");
+    if (!up && !down) this.gapJump = false;
     const t = m.lander.throttle;
-    if (this.input.isHeld("throttleUp")) m.setThrottle(t === 0 ? LM.minThrottle : t + THROTTLE_RATE * dt);
-    if (this.input.isHeld("throttleDown")) {
+    if (up && !this.gapJump && t < LM.maxPartThrottle) {
+      const next = t === 0 ? LM.minThrottle : Math.min(LM.maxPartThrottle, t + THROTTLE_RATE * dt);
+      if (t < LM.maxPartThrottle && next >= LM.maxPartThrottle) this.say("60% - PRESS AGAIN FOR FULL THRUST", "#ffb347", 3);
+      m.setThrottle(next);
+    }
+    if (down && !this.gapJump && t < 1) {
       const next = t - THROTTLE_RATE * dt;
       m.setThrottle(next < LM.minThrottle ? 0 : next);
     }

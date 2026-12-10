@@ -1,3 +1,4 @@
+import { clampThrottle } from "./lander";
 import { LM, MOON_GM } from "./constants";
 import type { Mission } from "./mission";
 import { length } from "./vec";
@@ -58,8 +59,10 @@ export class Guidance {
       // and a vertical rate that reaches the gate's altitude at the same time.
       const dx = HIGH_GATE.x - x;
       const need = dx > 1 ? (vx * vx - HIGH_GATE.vx * HIGH_GATE.vx) / (2 * dx) : maxAcc;
-      // Ignite (PDI) when that deceleration reaches 90% of the engine.
-      if (!this.ignited && need < 0.9 * maxAcc) return { throttle: 0, pitch: -Math.PI / 2, program: this.program };
+      // Ignite (PDI) a little late, when the plan asks for 106% of the engine. As on
+      // Apollo, full thrust then falls just short; the module gets lighter, catches up
+      // with the plan, and the throttle comes down to 60% some six minutes in.
+      if (!this.ignited && need < 1.06 * maxAcc) return { throttle: 0, pitch: -Math.PI / 2, program: this.program };
       this.ignited = true;
       const tGo = Math.max(5, (2 * dx) / Math.max(1, vx + HIGH_GATE.vx));
       const vzWanted = (HIGH_GATE.z - z) / tGo;
@@ -84,7 +87,12 @@ export class Guidance {
       tx = Math.sign(tx) * Math.sqrt(Math.max(0, maxAcc * maxAcc - tz * tz));
     }
     const needed = Math.hypot(tx, tz) / maxAcc;
-    const throttle = needed < LM.minThrottle * 0.5 ? 0 : Math.min(1, Math.max(LM.minThrottle, needed));
+    let throttle = needed < LM.minThrottle * 0.5 ? 0 : Math.min(1, Math.max(LM.minThrottle, needed));
+    // The engine has no 60-100% range. Like Apollo's P63, brake at full thrust
+    // until the demand falls into the throttleable range; elsewhere take the nearer edge.
+    if (throttle > LM.maxPartThrottle && throttle < 1) {
+      throttle = this.program === "P66 LANDING" ? clampThrottle(throttle) : 1;
+    }
     return { throttle, pitch: Math.atan2(tx, tz), program: this.program };
   }
 

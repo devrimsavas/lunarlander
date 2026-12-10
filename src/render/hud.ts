@@ -114,6 +114,22 @@ export function drawHud(ctx: CanvasRenderingContext2D, cam: Camera, input: HudIn
   // Minimum throttle notch.
   ctx.fillStyle = "rgba(255,255,255,0.35)";
   ctx.fillRect(x + 12 + (w - 24) * LM.minThrottle, rowY(5) + 6, 1, 6);
+  // The 60-100% range the engine cannot use.
+  const gapX = x + 12 + (w - 24) * LM.maxPartThrottle;
+  const gapW = (w - 24) * (1 - LM.maxPartThrottle);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(gapX, rowY(5) + 6, gapW, 6);
+  ctx.clip();
+  ctx.strokeStyle = s.throttle >= 1 ? "rgba(120,60,0,0.45)" : "rgba(255,107,90,0.6)";
+  ctx.lineWidth = 1.5;
+  for (let i = -8; i < gapW; i += 5) {
+    ctx.beginPath();
+    ctx.moveTo(gapX + i, rowY(5) + 12);
+    ctx.lineTo(gapX + i + 6, rowY(5) + 6);
+    ctx.stroke();
+  }
+  ctx.restore();
 
   const pitchDeg = (s.pitch * 180) / Math.PI;
   line(6, "PITCH", `${pitchDeg > 0 ? "+" : ""}${pitchDeg.toFixed(0)}°`);

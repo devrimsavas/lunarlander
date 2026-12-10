@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DT, LM, MAX_FLOW, MOON_G, MOON_RADIUS } from "../src/sim/constants";
 import { Guidance } from "../src/sim/guidance";
-import { clampThrottle, orbitalEnergy, stepLander, type LanderState } from "../src/sim/lander";
+import { clampThrottle, orbitalEnergy, stepLander, stepThrottle, type LanderState } from "../src/sim/lander";
 import { maxWarpAt, Mission } from "../src/sim/mission";
 import { judgeLanding, outcomeMessages, score, type ContactReport } from "../src/sim/outcome";
 import { SITE_HALF_WIDTH, Terrain } from "../src/sim/terrain";
@@ -84,6 +84,18 @@ describe("lander physics", () => {
     expect(clampThrottle(0)).toBe(0);
     expect(clampThrottle(0.03)).toBe(LM.minThrottle);
     expect(clampThrottle(0.5)).toBe(0.5);
+    // No 60-100% range: requests go to the nearer edge.
+    expect(clampThrottle(0.7)).toBe(LM.maxPartThrottle);
+    expect(clampThrottle(0.9)).toBe(1);
+    expect(clampThrottle(1.5)).toBe(1);
+  });
+
+  it("steps the throttle across the 60-100% gap", () => {
+    expect(stepThrottle(0, 0.05)).toBe(LM.minThrottle);
+    expect(stepThrottle(0.58, 0.05)).toBe(LM.maxPartThrottle);
+    expect(stepThrottle(LM.maxPartThrottle, 0.05)).toBe(1);
+    expect(stepThrottle(1, -0.05)).toBe(LM.maxPartThrottle);
+    expect(stepThrottle(0.12, -0.05)).toBe(0);
     expect(clampThrottle(2)).toBe(1);
   });
 });
@@ -179,6 +191,24 @@ describe("mission", () => {
 });
 
 describe("guidance computer", () => {
+  it("never asks for a throttle setting the engine does not have", () => {
+    const m = new Mission("apollo");
+    const guidance = new Guidance(m);
+    let fullThenDown = false;
+    let wasFull = false;
+    while (m.flying && m.lander.time < 2_000) {
+      const c = guidance.command();
+      expect(c.throttle > LM.maxPartThrottle + 1e-9 && c.throttle < 1).toBe(false);
+      if (c.throttle === 1) wasFull = true;
+      else if (wasFull && c.program === "P63 BRAKING" && c.throttle <= LM.maxPartThrottle) fullThenDown = true;
+      m.lander.pitch = c.pitch;
+      m.setThrottle(c.throttle);
+      m.advance(0.1);
+    }
+    // Braking at full thrust, then the throttle-down, as on Apollo.
+    expect(fullThenDown).toBe(true);
+  });
+
   it("lands at the site with the real Apollo fuel load", () => {
     const m = new Mission("apollo");
     autopilot(m);

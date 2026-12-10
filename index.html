@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="description" content="Fly the last twelve minutes of an Apollo Moon landing. A modern remake of LUNAR (1969) and LEM from BASIC Computer Games." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='28' fill='%23b9b5ad'/%3E%3Ccircle cx='22' cy='24' r='6' fill='%23948f86'/%3E%3Ccircle cx='40' cy='40' r='9' fill='%23948f86'/%3E%3C/svg%3E" />
+    <title>Lunar Lander - Apollo descent</title>
+  </head>
+  <body>
+    <header class="bar">
+      <div class="brand">LUNAR LANDER <span>APOLLO DESCENT</span></div>
+      <nav class="bar-buttons">
+        <button type="button" id="btn-sound">SOUND: ON</button>
+        <button type="button" id="btn-units">UNITS: FT</button>
+        <a class="button" href="about.html">ABOUT</a>
+      </nav>
+    </header>
+
+    <main id="stage">
+      <canvas id="view"></canvas>
+
+      <section id="title" class="overlay">
+        <div class="card">
+          <p class="kicker">1969 &middot; BASIC COMPUTER GAMES &middot; 2026</p>
+          <h1>Lunar Lander</h1>
+          <p class="lead">Fly the last twelve minutes of an Apollo Moon landing: from orbit at 1,700 m/s down to a soft touchdown at the landing site.</p>
+          <p class="small">Based on <strong>LUNAR</strong> (1969) by Jim Storer and <strong>LEM</strong> by William Labaree II, from David H. Ahl's <em>BASIC Computer Games</em>. Real lunar module, real orbit, real fuel.</p>
+          <div class="choices">
+            <button type="button" class="primary" data-start="apollo"><strong>APOLLO</strong><span>Real fuel. As hard as it was.</span></button>
+            <button type="button" data-start="cadet"><strong>CADET</strong><span>40% more fuel and a guidance cue.</span></button>
+            <button type="button" data-start="demo"><strong>WATCH</strong><span>The computer lands; take over any time.</span></button>
+          </div>
+          <p id="best" class="small best"></p>
+          <dl class="keys">
+            <dt>&uarr; &darr; / W S</dt><dd>throttle (the engine runs at 10&ndash;100%)</dd>
+            <dt>&larr; &rarr; / A D</dt><dd>tilt the LM: thrust backwards to brake, upright to hover</dd>
+            <dt>Shift &middot; X</dt><dd>full throttle &middot; engine off</dd>
+            <dt>, &nbsp; .</dt><dd>slow down / speed up time (limited near the ground)</dd>
+            <dt>P &middot; R</dt><dd>pause &middot; restart</dd>
+          </dl>
+        </div>
+      </section>
+
+      <section id="pause" class="overlay hidden">
+        <div class="card narrow">
+          <h2>Paused</h2>
+          <div class="choices column">
+            <button type="button" class="primary" data-cmd="resume">RESUME</button>
+            <button type="button" data-cmd="restart">RESTART</button>
+            <button type="button" data-cmd="menu">MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <section id="result" class="overlay hidden">
+        <div class="card">
+          <h2 id="result-title"></h2>
+          <pre id="result-lines" class="printout"></pre>
+          <dl id="result-stats" class="stats"></dl>
+          <div class="choices">
+            <button type="button" class="primary" data-cmd="restart">TRY AGAIN</button>
+            <button type="button" data-cmd="menu">MENU</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="touch" class="touch hidden" aria-hidden="true">
+        <div class="touch-group">
+          <button type="button" data-action="rotateLeft">&#x27F2;</button>
+          <button type="button" data-action="rotateRight">&#x27F3;</button>
+        </div>
+        <div class="touch-group">
+          <button type="button" data-action="warpDown">&laquo;</button>
+          <button type="button" data-action="warpUp">&raquo;</button>
+          <button type="button" data-action="pause">II</button>
+        </div>
+        <div class="touch-group">
+          <button type="button" data-action="cutEngine">OFF</button>
+          <button type="button" data-action="throttleDown">&minus;</button>
+          <button type="button" data-action="throttleUp">+</button>
+        </div>
+      </div>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

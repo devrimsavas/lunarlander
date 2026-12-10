@@ -270,6 +270,11 @@ Canvas 2D, no engine and no images; everything is drawn with paths.
   horizon in orbit to a few metres at touchdown, eased in log space so that big jumps feel even.
 - **Surface**: only the visible stretch of terrain is sampled, at a step that matches the zoom. It is
   shaded by slope, with boulders drawn when zoomed in.
+- **The plain**: the ground between the flight path and the viewer is drawn as seen at a low angle,
+  with craters lit from the left (shadowed inner wall on the sun side, bright rim and ejecta) and dark
+  maria. They sit on hashed grid cells in eight sizes, from 26 km down to under a metre, and only the
+  sizes that show at the current zoom are drawn, so the ground stays detailed from orbit to touchdown.
+  This is decoration only; the physics uses the terrain profile along the path.
 - **Lander**: vector art of the LM. When far away it keeps a minimum size, so it never disappears.
   The flame is drawn additively and scales with the throttle.
 - **Particles**: dust is blown sideways from the ground under the engine below 40 m, and there is an

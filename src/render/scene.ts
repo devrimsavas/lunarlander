@@ -16,6 +16,83 @@ const EARTH_ANGLE = 0.55;
 /** Direction the sunlight comes from (screen left, a little above the horizon). */
 const SUN_FROM_LEFT = true;
 
+/** Vertical squash of the plain in front of the path: the low angle we see it at. */
+const VIEW_SQUASH = 0.3;
+/** Crater layers whose grid cells are smaller than this on screen are skipped, px. */
+const MIN_CELL_PX = 26;
+
+/** Sizes of the decorative craters on the plain: cell length, chance per cell, radius range (m). */
+const PLAIN_LAYERS: readonly { cell: number; chance: number; minR: number; maxR: number; mare?: boolean }[] = [
+  { cell: 70_000, chance: 0.4, minR: 9_000, maxR: 26_000, mare: true },
+  { cell: 18_000, chance: 0.35, minR: 2_200, maxR: 6_500 },
+  { cell: 5_500, chance: 0.4, minR: 600, maxR: 2_000 },
+  { cell: 1_500, chance: 0.4, minR: 150, maxR: 550 },
+  { cell: 420, chance: 0.32, minR: 40, maxR: 150 },
+  { cell: 120, chance: 0.32, minR: 11, maxR: 42 },
+  { cell: 34, chance: 0.3, minR: 3, maxR: 12 },
+  { cell: 10, chance: 0.3, minR: 0.8, maxR: 3.2 },
+];
+
+interface PlainCrater {
+  x: number;
+  y: number;
+  rx: number;
+  ry: number;
+  mare: boolean;
+  /** 0..1: fades small craters in with the zoom, and makes old, worn craters softer than fresh ones. */
+  fade: number;
+  tilt: number;
+}
+
+function hash(n: number, seed: number): number {
+  let h = (Math.imul(n | 0, 0x27d4eb2d) ^ Math.imul(seed | 0, 0x165667b1)) >>> 0;
+  h = Math.imul(h ^ (h >>> 15), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** One crater on the plain, lit from the left like the rest of the surface. */
+function drawPlainCrater(ctx: CanvasRenderingContext2D, c: PlainCrater): void {
+  const { x, y, rx, ry, fade, tilt } = c;
+  if (c.mare) {
+    // A dark lava plain: two soft overlapping patches.
+    ctx.fillStyle = `rgba(28,28,32,${0.16 * fade})`;
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(x + rx * 0.45, y + ry * 0.2, rx * 0.6, ry * 0.7, -tilt, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  // Bright ejecta around the rim.
+  ctx.fillStyle = `rgba(205,200,190,${0.1 * fade})`;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx * 1.5, ry * 1.5, tilt, 0, Math.PI * 2);
+  ctx.fill();
+  // The bowl: its left inner wall is in shadow, the right one faces the sun.
+  if (rx < 3) {
+    ctx.fillStyle = `rgba(30,30,32,${0.45 * fade})`;
+  } else {
+    const g = ctx.createLinearGradient(x - rx, y, x + rx, y);
+    g.addColorStop(0, `rgba(18,18,20,${0.62 * fade})`);
+    g.addColorStop(0.5, `rgba(55,54,52,${0.4 * fade})`);
+    g.addColorStop(1, `rgba(220,215,205,${0.42 * fade})`);
+    ctx.fillStyle = g;
+  }
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, tilt, 0, Math.PI * 2);
+  ctx.fill();
+  // Sunlit outer rim on the left.
+  if (rx >= 3) {
+    ctx.strokeStyle = `rgba(235,231,222,${0.4 * fade})`;
+    ctx.lineWidth = Math.max(1, Math.min(3, rx * 0.05));
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, tilt, Math.PI * 0.55, Math.PI * 1.45);
+    ctx.stroke();
+  }
+}
+
 /** The background (stars, Earth) and the lunar surface. */
 export class Scene {
   private readonly stars: Star[] = [];
@@ -148,14 +225,20 @@ export class Scene {
     fill.addColorStop(0, "#8f8c86");
     fill.addColorStop(0.35, "#5d5b57");
     fill.addColorStop(1, "#2b2a28");
+    const ground = new Path2D();
+    ground.moveTo(first.x, first.y);
+    for (const p of points) ground.lineTo(p.x, p.y);
+    ground.lineTo(deepEnd.x, deepEnd.y);
+    ground.lineTo(deepStart.x, deepStart.y);
+    ground.closePath();
     ctx.fillStyle = fill;
-    ctx.beginPath();
-    ctx.moveTo(first.x, first.y);
-    for (const p of points) ctx.lineTo(p.x, p.y);
-    ctx.lineTo(deepEnd.x, deepEnd.y);
-    ctx.lineTo(deepStart.x, deepStart.y);
-    ctx.closePath();
-    ctx.fill();
+    ctx.fill(ground);
+
+    // The plain in front of the flight path, with its craters and darker maria.
+    ctx.save();
+    ctx.clip(ground);
+    this.drawPlain(ctx, cam, terrain, centerS - halfWidth, centerS + halfWidth, Math.max(0, top));
+    ctx.restore();
 
     // Sunlit edge: brighter where the slope faces the sun (left).
     ctx.lineWidth = 2;
@@ -174,6 +257,48 @@ export class Scene {
 
     // Boulders when close enough to see them.
     if (cam.scale < 0.6) this.drawBoulders(ctx, cam, terrain, centerS - halfWidth, centerS + halfWidth);
+  }
+
+  /**
+   * Decoration only: the ground between the flight path (the horizon line) and
+   * the viewer, seen at a low angle. Craters sit on a grid of cells in (s, d),
+   * where s runs along the path like the terrain and d is the distance toward
+   * the viewer; a hash of the cell decides if it has a crater and where. Only
+   * the sizes that show at the current zoom are drawn, so the plain stays
+   * detailed from orbit down to touchdown.
+   */
+  private drawPlain(ctx: CanvasRenderingContext2D, cam: Camera, terrain: Terrain, from: number, to: number, top: number): void {
+    const below = cam.height - top;
+    if (below <= 0) return;
+    const craters: PlainCrater[] = [];
+    PLAIN_LAYERS.forEach((layer, index) => {
+      const cellPx = layer.cell / cam.scale;
+      if (cellPx < MIN_CELL_PX || layer.minR / cam.scale > cam.height * 2) return;
+      const dMax = (below / VIEW_SQUASH) * cam.scale + layer.maxR;
+      const key = terrain.seed * 977 + index * 7919;
+      for (let cs = Math.floor((from - layer.maxR) / layer.cell); cs <= Math.floor((to + layer.maxR) / layer.cell); cs++) {
+        for (let cd = 0; cd <= Math.floor(dMax / layer.cell); cd++) {
+          const cellKey = cs * 92821 + cd;
+          if (hash(cellKey, key) > layer.chance) continue;
+          const s = (cs + hash(cellKey, key + 1)) * layer.cell;
+          const d = (cd + hash(cellKey, key + 2)) * layer.cell;
+          const radius = layer.minR + hash(cellKey, key + 3) * (layer.maxR - layer.minR);
+          // Keep the landing site and the ground just in front of it clear.
+          if (Math.abs(s) < SITE_HALF_WIDTH + radius && d < radius * 4) continue;
+          const base = cam.toScreen(polar(s / MOON_RADIUS, MOON_RADIUS + terrain.height(s)));
+          const y = base.y + (d * VIEW_SQUASH) / cam.scale;
+          const rx = radius / cam.scale;
+          // Farther away (near the horizon) the view is flatter.
+          const squash = 0.2 + 0.32 * Math.min(1, Math.max(0, (y - top) / below));
+          const ry = rx * squash;
+          if (base.x + rx * 1.5 < 0 || base.x - rx * 1.5 > cam.width || y + ry * 1.5 < top || y - ry * 1.5 > cam.height) continue;
+          craters.push({ x: base.x, y, rx, ry, mare: layer.mare === true, fade: Math.min(1, Math.max(0, (cellPx - MIN_CELL_PX) / MIN_CELL_PX)) * (0.45 + 0.55 * hash(cellKey, key + 5)), tilt: (hash(cellKey, key + 4) - 0.5) * 0.3 });
+        }
+      }
+    });
+    // Far ones first, so nearer craters overlap them.
+    craters.sort((a, b) => (a.mare === b.mare ? a.y - b.y : a.mare ? -1 : 1));
+    for (const c of craters) drawPlainCrater(ctx, c);
   }
 
   private drawBoulders(ctx: CanvasRenderingContext2D, cam: Camera, terrain: Terrain, from: number, to: number): void {
